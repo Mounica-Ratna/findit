@@ -1,0 +1,40 @@
+# Environment & secrets
+.env
+.env.local
+.env.*.local
+*service-account*.json
+firebase-adminsdk*.json
+
+# Python
+venv/
+.venv/
+__pycache__/
+*.py[cod]
+*$py.class
+.pytest_cache/
+.coverage
+htmlcov/
+
+# Packaging & temp
+*.zip
+*.tar.gz
+dist/
+build/
+.vercel/
+
+# Screenshots & OS files
+screenshots/
+*.png
+*.jpg
+.DS_Store
+Thumbs.db
+
+# Design exports, docs and credentials that must never be committed
+stitch/
+*.pdf
+*.pem
+*.key
+token*.json
+credentials*.json
+client_secret*.json
+.python-version.local

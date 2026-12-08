@@ -1,0 +1,201 @@
+{% extends "base.html" %}
+{% block title %}Sign In / Sign Up — FindIt{% endblock %}
+{% block header %}{% endblock %}
+{% block mobile_nav %}{% endblock %}
+
+{% block content %}
+<div class="min-h-screen flex flex-col items-center justify-center px-4 py-10 bg-surface-container-low">
+  <a href="/home" class="flex items-center gap-2.5 font-bold text-xl text-on-surface mb-6 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary rounded-md">
+    <span class="w-10 h-10 rounded-md bg-primary text-on-primary flex items-center justify-center">
+      <span class="material-symbols-outlined text-2xl" aria-hidden="true">travel_explore</span>
+    </span>
+    <span>FindIt</span>
+  </a>
+
+  <section class="w-full max-w-md bg-surface border border-outline-variant rounded-xl p-6 sm:p-8 shadow-sm">
+    <h1 class="text-2xl font-bold text-on-surface text-center">Welcome to FindIt</h1>
+    <p class="text-sm text-on-surface-variant text-center mt-1">Sign in or create an account to report and recover items.</p>
+
+    <div role="tablist" aria-label="Authentication mode" class="grid grid-cols-2 gap-1 bg-surface-container p-1 rounded-md mt-6">
+      <button id="tab-signin" type="button" role="tab" aria-selected="true" aria-controls="panel-signin"
+        class="py-2.5 rounded-sm text-sm font-semibold bg-surface text-on-surface shadow-sm min-h-[44px] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary">
+        Sign in
+      </button>
+      <button id="tab-signup" type="button" role="tab" aria-selected="false" aria-controls="panel-signup"
+        class="py-2.5 rounded-sm text-sm font-semibold text-on-surface-variant min-h-[44px] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary">
+        Create account
+      </button>
+    </div>
+
+    <div id="auth-error-banner" role="alert" aria-live="polite" class="hidden mt-4 p-3 rounded-md bg-error-container text-on-error-container text-sm flex items-start justify-between gap-2">
+      <span id="auth-error-text"></span>
+      <button id="auth-error-dismiss" type="button" aria-label="Dismiss error" class="font-bold px-1">&times;</button>
+    </div>
+
+    <button id="google-btn" type="button"
+      class="mt-5 w-full min-h-[44px] px-4 py-2.5 rounded-md border border-outline-variant bg-surface hover:bg-surface-container-low text-on-surface text-sm font-semibold flex items-center justify-center gap-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary">
+      <span class="material-symbols-outlined text-lg" aria-hidden="true">account_circle</span>
+      <span>Continue with Google</span>
+    </button>
+
+    <div class="relative my-5">
+      <div class="absolute inset-0 flex items-center"><div class="w-full border-t border-outline-variant"></div></div>
+      <div class="relative flex justify-center text-xs uppercase"><span class="bg-surface px-2 text-on-surface-variant">or use email</span></div>
+    </div>
+
+    <!-- Sign In Panel -->
+    <form id="panel-signin" role="tabpanel" aria-labelledby="tab-signin" class="space-y-4">
+      <div>
+        <label for="signin-email" class="block text-sm font-semibold text-on-surface mb-1">Email</label>
+        <input id="signin-email" type="email" required autocomplete="email" placeholder="you@example.com"
+          class="w-full rounded-md border-outline-variant focus:border-primary focus:ring-primary min-h-[44px]" />
+      </div>
+      <div>
+        <div class="flex items-center justify-between mb-1">
+          <label for="signin-password" class="block text-sm font-semibold text-on-surface">Password</label>
+          <a href="/forgot-password" class="text-xs font-semibold text-primary hover:underline">Forgot password?</a>
+        </div>
+        <div class="relative">
+          <input id="signin-password" type="password" required minlength="8" autocomplete="current-password"
+            class="w-full rounded-md border-outline-variant focus:border-primary focus:ring-primary min-h-[44px] pr-16" />
+          <button type="button" data-toggle-pw="signin-password"
+            class="absolute right-2 top-1/2 -translate-y-1/2 text-xs font-semibold text-primary px-2 py-1">Show</button>
+        </div>
+      </div>
+      <button id="signin-submit" type="submit"
+        class="w-full min-h-[44px] rounded-md bg-primary hover:bg-primary-hover text-on-primary text-sm font-semibold focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2">
+        Sign in
+      </button>
+    </form>
+
+    <!-- Create Account Panel -->
+    <form id="panel-signup" role="tabpanel" aria-labelledby="tab-signup" class="hidden space-y-4">
+      <div>
+        <label for="signup-name" class="block text-sm font-semibold text-on-surface mb-1">Full name</label>
+        <input id="signup-name" type="text" required autocomplete="name" placeholder="Your name"
+          class="w-full rounded-md border-outline-variant focus:border-primary focus:ring-primary min-h-[44px]" />
+      </div>
+      <div>
+        <label for="signup-email" class="block text-sm font-semibold text-on-surface mb-1">Email</label>
+        <input id="signup-email" type="email" required autocomplete="email" placeholder="you@example.com"
+          class="w-full rounded-md border-outline-variant focus:border-primary focus:ring-primary min-h-[44px]" />
+      </div>
+      <div>
+        <label for="signup-password" class="block text-sm font-semibold text-on-surface mb-1">Password (min 8 characters)</label>
+        <div class="relative">
+          <input id="signup-password" type="password" required minlength="8" autocomplete="new-password"
+            class="w-full rounded-md border-outline-variant focus:border-primary focus:ring-primary min-h-[44px] pr-16" />
+          <button type="button" data-toggle-pw="signup-password"
+            class="absolute right-2 top-1/2 -translate-y-1/2 text-xs font-semibold text-primary px-2 py-1">Show</button>
+        </div>
+      </div>
+      <label class="flex items-start gap-2 text-xs text-on-surface-variant">
+        <input id="signup-privacy" type="checkbox" required class="mt-0.5 rounded border-outline-variant text-primary focus:ring-primary" />
+        <span>I agree that private item details are used only for ownership verification.</span>
+      </label>
+      <button id="signup-submit" type="submit"
+        class="w-full min-h-[44px] rounded-md bg-primary hover:bg-primary-hover text-on-primary text-sm font-semibold focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2">
+        Create account
+      </button>
+    </form>
+  </section>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+document.addEventListener("DOMContentLoaded", async () => {
+  await window.FindIt.authReady;
+  const tabSignin = document.getElementById("tab-signin");
+  const tabSignup = document.getElementById("tab-signup");
+  const panelSignin = document.getElementById("panel-signin");
+  const panelSignup = document.getElementById("panel-signup");
+  const errBanner = document.getElementById("auth-error-banner");
+  const errText = document.getElementById("auth-error-text");
+
+  function showErr(msg) {
+    errText.textContent = msg;
+    errBanner.classList.remove("hidden");
+  }
+  document.getElementById("auth-error-dismiss").addEventListener("click", () => errBanner.classList.add("hidden"));
+
+  function switchTab(mode) {
+    const isSignin = mode === "signin";
+    tabSignin.setAttribute("aria-selected", String(isSignin));
+    tabSignup.setAttribute("aria-selected", String(!isSignin));
+    tabSignin.classList.toggle("bg-surface", isSignin);
+    tabSignin.classList.toggle("shadow-sm", isSignin);
+    tabSignup.classList.toggle("bg-surface", !isSignin);
+    tabSignup.classList.toggle("shadow-sm", !isSignin);
+    panelSignin.classList.toggle("hidden", !isSignin);
+    panelSignup.classList.toggle("hidden", isSignin);
+    errBanner.classList.add("hidden");
+  }
+  tabSignin.addEventListener("click", () => switchTab("signin"));
+  tabSignup.addEventListener("click", () => switchTab("signup"));
+
+  document.querySelectorAll("[data-toggle-pw]").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      const input = document.getElementById(btn.getAttribute("data-toggle-pw"));
+      const show = input.type === "password";
+      input.type = show ? "text" : "password";
+      btn.textContent = show ? "Hide" : "Show";
+    });
+  });
+
+  document.getElementById("google-btn").addEventListener("click", async () => {
+    const auth = window.FindIt.getAuth();
+    if (!auth) return showErr("Firebase Auth is not configured yet.");
+    try {
+      const provider = new firebase.auth.GoogleAuthProvider();
+      await auth.signInWithPopup(provider);
+      window.location.href = "/home";
+    } catch (err) {
+      showErr(err.message || "Google sign-in failed.");
+    }
+  });
+
+  panelSignin.addEventListener("submit", async (e) => {
+    e.preventDefault();
+    const auth = window.FindIt.getAuth();
+    if (!auth) return showErr("Firebase Auth is not configured yet.");
+    const btn = document.getElementById("signin-submit");
+    btn.disabled = true;
+    try {
+      await auth.signInWithEmailAndPassword(
+        document.getElementById("signin-email").value.trim(),
+        document.getElementById("signin-password").value
+      );
+      window.location.href = "/home";
+    } catch (err) {
+      showErr(err.message || "Incorrect email or password.");
+    } finally {
+      btn.disabled = false;
+    }
+  });
+
+  panelSignup.addEventListener("submit", async (e) => {
+    e.preventDefault();
+    const auth = window.FindIt.getAuth();
+    if (!auth) return showErr("Firebase Auth is not configured yet.");
+    const btn = document.getElementById("signup-submit");
+    btn.disabled = true;
+    try {
+      const cred = await auth.createUserWithEmailAndPassword(
+        document.getElementById("signup-email").value.trim(),
+        document.getElementById("signup-password").value
+      );
+      const name = document.getElementById("signup-name").value.trim();
+      if (name && cred.user) {
+        await cred.user.updateProfile({ displayName: name });
+      }
+      window.location.href = "/home";
+    } catch (err) {
+      showErr(err.message || "Could not create account.");
+    } finally {
+      btn.disabled = false;
+    }
+  });
+});
+</script>
+{% endblock %}

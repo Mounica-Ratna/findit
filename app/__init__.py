@@ -1,0 +1,1 @@
+"""FindIt FastAPI application package."""

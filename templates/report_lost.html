@@ -1,0 +1,173 @@
+{% extends "base.html" %}
+{% block title %}Report Lost Item — FindIt{% endblock %}
+
+{% block content %}
+<div class="max-w-3xl mx-auto px-4 sm:px-6 py-8">
+  <h1 class="text-2xl font-bold text-on-surface">Report a lost item</h1>
+  <p class="text-sm text-on-surface-variant mt-1">Our AI Coordinator will immediately search for matching found items.</p>
+
+  <form id="lost-form" class="mt-6 space-y-6">
+    <!-- Section 1: Item details -->
+    <section class="bg-surface border border-outline-variant rounded-lg p-6 space-y-4">
+      <h2 class="text-lg font-semibold text-on-surface">1. Item details</h2>
+      <div>
+        <label for="lost-category" class="block text-sm font-semibold text-on-surface mb-1">Category</label>
+        <select id="lost-category" required class="w-full rounded-md border-outline-variant focus:border-primary focus:ring-primary min-h-[44px]">
+          <option value="">Select a category…</option>
+          {% for cat in categories %}
+          <option value="{{ cat }}">{{ cat }}</option>
+          {% endfor %}
+        </select>
+      </div>
+      <div>
+        <label for="lost-description" class="block text-sm font-semibold text-on-surface mb-1">Description</label>
+        <textarea id="lost-description" rows="3" required minlength="5" placeholder="Describe color, brand, size, or distinctive features…"
+          class="w-full rounded-md border-outline-variant focus:border-primary focus:ring-primary"></textarea>
+      </div>
+      <div>
+        <label for="lost-photo" class="block text-sm font-semibold text-on-surface mb-1">Optional reference photo</label>
+        <input id="lost-photo" type="file" accept="image/jpeg,image/png,image/webp" class="block w-full text-sm text-on-surface-variant" />
+        <p id="lost-photo-status" aria-live="polite" class="text-xs text-on-surface-variant mt-1"></p>
+      </div>
+    </section>
+
+    <!-- Section 2: Location & time -->
+    <section class="bg-surface border border-outline-variant rounded-lg p-6 space-y-4">
+      <h2 class="text-lg font-semibold text-on-surface">2. Last-seen location &amp; time</h2>
+      <div>
+        <label for="lost-building" class="block text-sm font-semibold text-on-surface mb-1">Campus building</label>
+        <select id="lost-building" required class="w-full rounded-md border-outline-variant focus:border-primary focus:ring-primary min-h-[44px]">
+          <option value="">Select a building…</option>
+          {% for b in buildings %}
+          <option value="{{ b }}">{{ b }}</option>
+          {% endfor %}
+        </select>
+      </div>
+      <div>
+        <label for="lost-detail" class="block text-sm font-semibold text-on-surface mb-1">Specific spot (optional)</label>
+        <input id="lost-detail" type="text" placeholder="e.g. 2nd floor study area" class="w-full rounded-md border-outline-variant focus:border-primary focus:ring-primary min-h-[44px]" />
+      </div>
+      <div>
+        <label for="lost-time" class="block text-sm font-semibold text-on-surface mb-1">Date &amp; time lost</label>
+        <input id="lost-time" type="datetime-local" required class="w-full rounded-md border-outline-variant focus:border-primary focus:ring-primary min-h-[44px]" />
+      </div>
+      <div id="maps-picker-container" class="hidden">
+        <p class="text-xs font-semibold text-on-surface mb-1">Optional map pin (click to set coordinates)</p>
+        <div id="lost-map" class="w-full h-48 rounded-md border border-outline-variant bg-surface-container"></div>
+        <p id="lost-coords-label" class="text-xs text-on-surface-variant mt-1"></p>
+      </div>
+    </section>
+
+    <!-- Section 3: Private clues -->
+    <section class="bg-surface border border-outline-variant rounded-lg p-6 space-y-3">
+      <div class="flex items-center gap-2">
+        <span class="material-symbols-outlined text-primary" aria-hidden="true">lock</span>
+        <h2 class="text-lg font-semibold text-on-surface">3. Private identifying details</h2>
+      </div>
+      <p class="text-xs text-on-surface-variant">Never shown publicly. Used only by VerificationAgent to confirm ownership.</p>
+      <textarea id="lost-private" rows="3" required minlength="3" placeholder="e.g. Contents inside, lockscreen wallpaper, engraved initials, stickers…"
+        class="w-full rounded-md border-outline-variant focus:border-primary focus:ring-primary"></textarea>
+    </section>
+
+    <div id="lost-form-status" role="status" aria-live="polite" class="hidden p-4 rounded-md text-sm"></div>
+
+    <div class="flex items-center justify-end gap-3">
+      <a href="/home" class="min-h-[44px] px-4 py-2.5 rounded-md border border-outline-variant text-sm font-semibold flex items-center">Cancel</a>
+      <button id="lost-submit" type="submit" class="min-h-[44px] px-6 py-2.5 rounded-md bg-primary hover:bg-primary-hover text-on-primary text-sm font-semibold">
+        Submit lost report
+      </button>
+    </div>
+  </form>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+document.addEventListener("DOMContentLoaded", async () => {
+  const user = await window.FindIt.authReady;
+  if (!user) {
+    window.location.href = "/signin";
+    return;
+  }
+
+  let uploadedPhotoUrl = "";
+  let selectedLat = null;
+  let selectedLng = null;
+
+  const photoInput = document.getElementById("lost-photo");
+  const photoStatus = document.getElementById("lost-photo-status");
+  photoInput.addEventListener("change", async () => {
+    const file = photoInput.files[0];
+    if (!file) return;
+    photoStatus.textContent = "Uploading photo…";
+    const fd = new FormData();
+    fd.append("photo", file);
+    fd.append("description", document.getElementById("lost-description").value || "");
+    try {
+      const data = await window.FindIt.apiFetch("/api/items/analyze-photo", { method: "POST", body: fd });
+      uploadedPhotoUrl = data.photo_url || "";
+      photoStatus.textContent = "Photo uploaded.";
+    } catch (err) {
+      photoStatus.textContent = err.message || "Photo upload failed.";
+    }
+  });
+
+  // Optional Google Maps if configured
+  const cfg = await window.FindIt.loadConfig();
+  if (cfg.mapsEnabled && cfg.googleMapsApiKey) {
+    document.getElementById("maps-picker-container").classList.remove("hidden");
+    const s = document.createElement("script");
+    s.src = `https://maps.googleapis.com/maps/api/js?key=${encodeURIComponent(cfg.googleMapsApiKey)}`;
+    s.onload = () => {
+      const map = new google.maps.Map(document.getElementById("lost-map"), { center: { lat: 37.4275, lng: -122.1697 }, zoom: 15 });
+      let marker = null;
+      map.addListener("click", (e) => {
+        selectedLat = e.latLng.lat();
+        selectedLng = e.latLng.lng();
+        if (marker) marker.setPosition(e.latLng);
+        else marker = new google.maps.Marker({ position: e.latLng, map });
+        document.getElementById("lost-coords-label").textContent = `Pinned: ${selectedLat.toFixed(5)}, ${selectedLng.toFixed(5)}`;
+      });
+    };
+    document.head.appendChild(s);
+  }
+
+  const form = document.getElementById("lost-form");
+  const statusEl = document.getElementById("lost-form-status");
+  form.addEventListener("submit", async (e) => {
+    e.preventDefault();
+    const btn = document.getElementById("lost-submit");
+    btn.disabled = true;
+    statusEl.classList.remove("hidden", "bg-success-container", "text-on-success-container", "bg-error-container", "text-on-error-container");
+    statusEl.classList.add("bg-primary-container", "text-on-primary-container");
+    statusEl.textContent = "Submitting report and running AI matching…";
+
+    try {
+      const res = await window.FindIt.apiFetch("/api/items/lost", {
+        method: "POST",
+        body: JSON.stringify({
+          category: document.getElementById("lost-category").value,
+          description: document.getElementById("lost-description").value.trim(),
+          location_building: document.getElementById("lost-building").value,
+          location_detail: document.getElementById("lost-detail").value.trim(),
+          lat: selectedLat,
+          lng: selectedLng,
+          occurred_at: document.getElementById("lost-time").value,
+          private_clues: document.getElementById("lost-private").value.trim(),
+          photo_url: uploadedPhotoUrl,
+        }),
+      });
+      statusEl.classList.remove("bg-primary-container", "text-on-primary-container");
+      statusEl.classList.add("bg-success-container", "text-on-success-container");
+      statusEl.textContent = `Lost report submitted! ${res.matches_created} potential match(es) found.`;
+      setTimeout(() => { window.location.href = "/matches"; }, 900);
+    } catch (err) {
+      statusEl.classList.remove("bg-primary-container", "text-on-primary-container");
+      statusEl.classList.add("bg-error-container", "text-on-error-container");
+      statusEl.textContent = err.message || "Could not submit report.";
+      btn.disabled = false;
+    }
+  });
+});
+</script>
+{% endblock %}

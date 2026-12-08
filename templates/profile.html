@@ -1,0 +1,153 @@
+{% extends "base.html" %}
+{% block title %}My Profile — FindIt{% endblock %}
+
+{% block content %}
+<div class="max-w-4xl mx-auto px-4 sm:px-6 py-8 space-y-6">
+  <h1 class="text-2xl font-bold text-on-surface">My Profile &amp; Account</h1>
+
+  <div id="profile-loading" class="text-sm text-on-surface-variant" aria-live="polite">Loading your profile…</div>
+
+  <div id="profile-content" class="hidden space-y-6">
+    <!-- Identity -->
+    <section class="bg-surface border border-outline-variant rounded-lg p-6 flex flex-wrap items-center justify-between gap-4">
+      <div class="flex items-center gap-4">
+        <img id="profile-avatar" src="/static/img/placeholder-item.svg" alt="" class="w-16 h-16 rounded-full object-cover bg-surface-container" />
+        <div>
+          <div class="flex items-center gap-2">
+            <h2 id="profile-name" class="text-lg font-semibold text-on-surface"></h2>
+            <span id="profile-role" class="px-2.5 py-0.5 rounded-full bg-primary-container text-on-primary-container text-xs font-semibold capitalize"></span>
+          </div>
+          <p id="profile-email" class="text-sm text-on-surface-variant mt-0.5"></p>
+        </div>
+      </div>
+      <button id="profile-signout" type="button" class="min-h-[44px] px-4 py-2 rounded-md border border-outline-variant text-sm font-semibold text-on-surface hover:bg-surface-container-low">
+        Sign out
+      </button>
+    </section>
+
+    <!-- Notification preferences -->
+    <section class="bg-surface border border-outline-variant rounded-lg p-6 flex items-center justify-between gap-4">
+      <div>
+        <h2 class="text-base font-semibold text-on-surface">Email notifications</h2>
+        <p class="text-sm text-on-surface-variant">Receive alerts when AI finds a match or verifies ownership.</p>
+      </div>
+      <label class="inline-flex items-center cursor-pointer">
+        <input id="email-notif-toggle" type="checkbox" class="rounded border-outline-variant text-primary focus:ring-primary h-5 w-5" />
+        <span class="sr-only">Enable email notifications</span>
+      </label>
+    </section>
+
+    <!-- My Reports -->
+    <section class="bg-surface border border-outline-variant rounded-lg p-6">
+      <div class="flex items-center justify-between mb-4">
+        <h2 class="text-base font-semibold text-on-surface">My Reports</h2>
+        <span id="reports-count" class="text-xs font-semibold text-on-surface-variant"></span>
+      </div>
+      <div id="my-reports-list" class="divide-y divide-outline-variant"></div>
+    </section>
+
+    <!-- Danger Zone -->
+    <section class="bg-error-container/30 border border-error/30 rounded-lg p-6 flex flex-wrap items-center justify-between gap-4">
+      <div>
+        <h2 class="text-base font-semibold text-on-error-container">Danger zone</h2>
+        <p class="text-sm text-on-surface-variant">Permanently delete your account data and all submitted reports.</p>
+      </div>
+      <button id="open-delete-dialog" type="button" class="min-h-[44px] px-4 py-2 rounded-md bg-error text-on-error text-sm font-semibold">
+        Delete my account and data
+      </button>
+    </section>
+  </div>
+</div>
+
+<dialog id="delete-dialog" class="rounded-xl p-6 max-w-md w-full border border-outline-variant backdrop:bg-black/50">
+  <h3 class="text-lg font-bold text-on-surface">Delete account data?</h3>
+  <p class="text-sm text-on-surface-variant mt-2">This removes your profile, reports, and notifications permanently.</p>
+  <div class="mt-6 flex justify-end gap-3">
+    <button id="cancel-delete" type="button" class="min-h-[44px] px-4 py-2 rounded-md border border-outline-variant text-sm font-semibold">Cancel</button>
+    <button id="confirm-delete" type="button" class="min-h-[44px] px-4 py-2 rounded-md bg-error text-on-error text-sm font-semibold">Delete permanently</button>
+  </div>
+</dialog>
+{% endblock %}
+
+{% block scripts %}
+<script>
+document.addEventListener("DOMContentLoaded", async () => {
+  const user = await window.FindIt.authReady;
+  if (!user) {
+    window.location.href = "/signin";
+    return;
+  }
+
+  const esc = window.FindIt.escapeHtml;
+  const loading = document.getElementById("profile-loading");
+  const content = document.getElementById("profile-content");
+
+  try {
+    const data = await window.FindIt.apiFetch("/api/profile");
+    const u = data.user;
+    document.getElementById("profile-name").textContent = u.display_name;
+    document.getElementById("profile-email").textContent = u.email;
+    document.getElementById("profile-role").textContent = u.role;
+    if (u.photo_url) {
+      document.getElementById("profile-avatar").src = u.photo_url;
+      document.getElementById("profile-avatar").alt = u.display_name;
+    }
+    const toggle = document.getElementById("email-notif-toggle");
+    toggle.checked = !!u.email_notifications;
+    toggle.addEventListener("change", async () => {
+      try {
+        await window.FindIt.apiFetch("/api/profile", {
+          method: "PATCH",
+          body: JSON.stringify({ email_notifications: toggle.checked }),
+        });
+      } catch (err) {
+        window.FindIt.showToast(err.message);
+      }
+    });
+
+    const reports = data.reports || [];
+    document.getElementById("reports-count").textContent = `${reports.length} report(s)`;
+    const list = document.getElementById("my-reports-list");
+    if (reports.length === 0) {
+      list.innerHTML = '<p class="py-4 text-sm text-on-surface-variant">You have not submitted any reports yet.</p>';
+    } else {
+      list.innerHTML = reports
+        .map(
+          (r) => `
+          <div class="py-3 flex items-center justify-between gap-4">
+            <div class="flex items-center gap-3">
+              <img src="${esc(r.photo_url || "/static/img/placeholder-item.svg")}" alt="${esc(r.category)}" class="w-12 h-12 rounded-md object-cover bg-surface-container" />
+              <div>
+                <p class="text-sm font-semibold text-on-surface">${esc(r.description || r.category)}</p>
+                <p class="text-xs text-on-surface-variant capitalize">${esc(r.type)} · ${esc(r.location_building)} · ${esc(r.occurred_at)}</p>
+              </div>
+            </div>
+            <span class="px-2.5 py-1 rounded-full bg-surface-container text-xs font-semibold capitalize">${esc(r.status)}</span>
+          </div>`
+        )
+        .join("");
+    }
+
+    loading.classList.add("hidden");
+    content.classList.remove("hidden");
+  } catch (err) {
+    loading.textContent = err.message || "Could not load profile.";
+  }
+
+  document.getElementById("profile-signout").addEventListener("click", window.FindIt.signOut);
+
+  const dialog = document.getElementById("delete-dialog");
+  document.getElementById("open-delete-dialog").addEventListener("click", () => dialog.showModal());
+  document.getElementById("cancel-delete").addEventListener("click", () => dialog.close());
+  document.getElementById("confirm-delete").addEventListener("click", async () => {
+    try {
+      await window.FindIt.apiFetch("/api/profile", { method: "DELETE" });
+      await window.FindIt.signOut();
+    } catch (err) {
+      dialog.close();
+      window.FindIt.showToast(err.message);
+    }
+  });
+});
+</script>
+{% endblock %}

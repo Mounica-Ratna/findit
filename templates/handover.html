@@ -1,0 +1,117 @@
+{% extends "base.html" %}
+{% block title %}Handover — FindIt{% endblock %}
+
+{% block content %}
+<div class="max-w-5xl mx-auto px-4 sm:px-6 py-8 space-y-6">
+  <div>
+    <h1 class="text-2xl font-bold text-on-surface">Handover &amp; Pickup</h1>
+    <p id="handover-item-title" class="text-sm text-on-surface-variant mt-0.5">Loading handover details…</p>
+  </div>
+
+  <div class="grid lg:grid-cols-3 gap-6">
+    <div class="lg:col-span-2 space-y-6">
+      <form id="handover-form" class="bg-surface border border-outline-variant rounded-lg p-6 space-y-5">
+        <div>
+          <label for="pickup-location" class="block text-sm font-semibold text-on-surface mb-1">Pickup location</label>
+          <input id="pickup-location" type="text" required class="w-full rounded-md border-outline-variant focus:border-primary focus:ring-primary min-h-[44px]" />
+        </div>
+
+        <fieldset class="space-y-2">
+          <legend class="text-sm font-semibold text-on-surface mb-1">Choose a time slot</legend>
+          <div id="time-slots-list" class="grid sm:grid-cols-2 gap-3">
+            {% for slot in time_slots %}
+            <label class="flex items-center gap-2 p-3 rounded-md border border-outline-variant hover:bg-surface-container-low cursor-pointer min-h-[44px]">
+              <input type="radio" name="timeslot" value="{{ slot.label }}" {{ 'checked' if loop.first else '' }} class="text-primary focus:ring-primary" />
+              <span class="text-sm font-medium text-on-surface">{{ slot.label }}</span>
+            </label>
+            {% endfor %}
+          </div>
+        </fieldset>
+
+        <button id="handover-submit" type="submit" class="min-h-[44px] px-6 py-2.5 rounded-md bg-primary hover:bg-primary-hover text-on-primary text-sm font-semibold">
+          Confirm pickup slot
+        </button>
+        <div id="handover-status" role="status" aria-live="polite" class="hidden p-3 rounded-md text-sm"></div>
+      </form>
+
+      <!-- Status timeline -->
+      <section class="bg-surface border border-outline-variant rounded-lg p-6">
+        <h2 class="text-base font-semibold text-on-surface mb-4">Handover status timeline</h2>
+        <ol class="grid grid-cols-4 gap-2 text-center text-xs font-semibold">
+          <li class="p-2 rounded-md bg-success-container text-on-success-container">1. Matched</li>
+          <li id="step-verified" class="p-2 rounded-md bg-surface-container text-on-surface-variant">2. Verified</li>
+          <li id="step-scheduled" class="p-2 rounded-md bg-surface-container text-on-surface-variant">3. Scheduled</li>
+          <li id="step-collected" class="p-2 rounded-md bg-surface-container text-on-surface-variant">4. Collected</li>
+        </ol>
+      </section>
+    </div>
+
+    <aside class="bg-surface border border-outline-variant rounded-lg p-6 flex flex-col items-center justify-center text-center">
+      <h2 class="text-base font-semibold text-on-surface">Pickup Confirmation</h2>
+      <div id="pickup-code-box" class="mt-4 w-full p-6 rounded-lg bg-surface-container-low border border-outline-variant">
+        <p class="text-xs uppercase tracking-wide text-on-surface-variant">Confirmation Code</p>
+        <p id="pickup-code" class="text-3xl font-bold text-primary mt-2 tracking-wider">—</p>
+      </div>
+      <p id="pickup-summary" class="text-xs text-on-surface-variant mt-3">Confirm a time slot to generate your pickup code.</p>
+    </aside>
+  </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+document.addEventListener("DOMContentLoaded", async () => {
+  const user = await window.FindIt.authReady;
+  if (!user) {
+    window.location.href = "/signin";
+    return;
+  }
+
+  const matchId = {{ match_id | tojson }};
+  const esc = window.FindIt.escapeHtml;
+
+  function renderHandover(h) {
+    if (!h) return;
+    document.getElementById("pickup-code").textContent = h.pickup_code;
+    document.getElementById("pickup-summary").textContent = `${h.pickup_location} · ${h.time_slot}`;
+    const stepSched = document.getElementById("step-scheduled");
+    stepSched.classList.remove("bg-surface-container", "text-on-surface-variant");
+    stepSched.classList.add("bg-success-container", "text-on-success-container");
+  }
+
+  try {
+    const data = await window.FindIt.apiFetch(`/api/handover/${encodeURIComponent(matchId)}`);
+    document.getElementById("handover-item-title").textContent = data.item_title || "Found item";
+    document.getElementById("pickup-location").value = data.handover?.pickup_location || data.default_location || "";
+    if (data.verified) {
+      const sv = document.getElementById("step-verified");
+      sv.classList.remove("bg-surface-container", "text-on-surface-variant");
+      sv.classList.add("bg-success-container", "text-on-success-container");
+    }
+    if (data.handover) renderHandover(data.handover);
+  } catch (err) {
+    window.FindIt.showToast(err.message);
+  }
+
+  document.getElementById("handover-form").addEventListener("submit", async (e) => {
+    e.preventDefault();
+    const statusEl = document.getElementById("handover-status");
+    const slot = document.querySelector('input[name="timeslot"]:checked')?.value || "";
+    const loc = document.getElementById("pickup-location").value.trim();
+    statusEl.classList.remove("hidden", "bg-success-container", "text-on-success-container", "bg-error-container", "text-on-error-container");
+    try {
+      const res = await window.FindIt.apiFetch(`/api/handover/${encodeURIComponent(matchId)}`, {
+        method: "POST",
+        body: JSON.stringify({ pickup_location: loc, time_slot: slot }),
+      });
+      renderHandover(res.handover);
+      statusEl.classList.add("bg-success-container", "text-on-success-container");
+      statusEl.textContent = "Pickup slot confirmed!";
+    } catch (err) {
+      statusEl.classList.add("bg-error-container", "text-on-error-container");
+      statusEl.textContent = err.message || "Could not schedule pickup.";
+    }
+  });
+});
+</script>
+{% endblock %}

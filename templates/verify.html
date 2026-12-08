@@ -1,0 +1,143 @@
+{% extends "base.html" %}
+{% block title %}Ownership Verification — FindIt{% endblock %}
+
+{% block content %}
+<div class="max-w-3xl mx-auto px-4 sm:px-6 py-8 space-y-6">
+  <div class="flex flex-wrap items-center justify-between gap-3">
+    <div>
+      <h1 class="text-2xl font-bold text-on-surface">Ownership Verification</h1>
+      <p id="verify-item-title" class="text-sm text-on-surface-variant mt-0.5">Loading verification questions…</p>
+    </div>
+    <span id="attempts-badge" class="px-3 py-1 rounded-full bg-accent-container text-on-accent-container text-xs font-semibold">Attempts remaining: —</span>
+  </div>
+
+  <form id="verify-form" class="bg-surface border border-outline-variant rounded-lg p-6 space-y-5">
+    <div id="questions-container" class="space-y-4"></div>
+
+    <div class="border-t border-outline-variant pt-5">
+      <label for="proof-photo" class="block text-sm font-semibold text-on-surface mb-1">Proof photo (optional)</label>
+      <p id="proof-photo-help" class="text-xs text-on-surface-variant mb-2">
+        Upload an older photo of you with the item, or of the item at home. JPEG, PNG or WebP, up to 5 MB.
+        It is checked by AI and not stored. A strong match can make up for one missed answer.
+      </p>
+      <input id="proof-photo" name="proof_photo" type="file" accept="image/jpeg,image/png,image/webp"
+        aria-describedby="proof-photo-help proof-photo-status"
+        class="block w-full text-sm text-on-surface file:mr-3 file:min-h-[44px] file:px-4 file:rounded-md file:border-0 file:bg-secondary-container file:text-on-secondary-container file:font-semibold" />
+      <p id="proof-photo-status" role="status" aria-live="polite" class="text-xs text-on-surface-variant mt-2"></p>
+    </div>
+    <button id="verify-submit" type="submit" class="w-full sm:w-auto min-h-[44px] px-6 py-2.5 rounded-md bg-primary hover:bg-primary-hover text-on-primary text-sm font-semibold">
+      Submit answers
+    </button>
+  </form>
+
+  <!-- Result banner (hidden until backend evaluates) -->
+  <section id="verify-result" role="status" aria-live="polite" class="hidden rounded-lg p-6 space-y-3"></section>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+document.addEventListener("DOMContentLoaded", async () => {
+  const user = await window.FindIt.authReady;
+  if (!user) {
+    window.location.href = "/signin";
+    return;
+  }
+
+  const matchId = {{ match_id | tojson }};
+  const esc = window.FindIt.escapeHtml;
+  const qContainer = document.getElementById("questions-container");
+  const badge = document.getElementById("attempts-badge");
+  const resultBox = document.getElementById("verify-result");
+  const submitBtn = document.getElementById("verify-submit");
+  const proofInput = document.getElementById("proof-photo");
+  const proofStatus = document.getElementById("proof-photo-status");
+  const MAX_PROOF_BYTES = 5 * 1024 * 1024;
+  const PROOF_TYPES = ["image/jpeg", "image/png", "image/webp"];
+
+  async function uploadProofPhoto() {
+    const file = proofInput.files && proofInput.files[0];
+    if (!file) return;
+    if (!PROOF_TYPES.includes(file.type) || file.size > MAX_PROOF_BYTES) {
+      throw new Error("Proof photo must be JPEG, PNG or WebP and under 5 MB.");
+    }
+    proofStatus.textContent = "Checking your proof photo…";
+    const fd = new FormData();
+    fd.append("proof_photo", file);
+    const res = await window.FindIt.apiFetch(`/api/verify/${encodeURIComponent(matchId)}/proof-photo`, {
+      method: "POST",
+      body: fd,
+    });
+    proofStatus.textContent = res.photo_match
+      ? `Proof photo looks like the same item (${res.confidence}% confidence).`
+      : "Proof photo did not clearly match. Your answers will decide.";
+    proofInput.value = "";
+  }
+
+  function renderResult(data) {
+    resultBox.classList.remove("hidden", "bg-success-container", "text-on-success-container", "bg-error-container", "text-on-error-container", "bg-warning-container", "text-on-warning-container");
+    if (data.passed) {
+      resultBox.classList.add("bg-success-container", "text-on-success-container");
+      resultBox.innerHTML = `
+        <h2 class="text-lg font-bold">Ownership verified</h2>
+        <p class="text-sm">${esc(data.feedback || "Your answers matched the item's hidden details.")}</p>
+        <a href="/handover/${encodeURIComponent(matchId)}" class="inline-flex items-center min-h-[44px] px-5 py-2 rounded-md bg-success text-on-success text-sm font-semibold">Schedule handover</a>`;
+      submitBtn.disabled = true;
+    } else if (data.attempts_remaining <= 0) {
+      resultBox.classList.add("bg-error-container", "text-on-error-container");
+      resultBox.innerHTML = `
+        <h2 class="text-lg font-bold">Verification failed</h2>
+        <p class="text-sm">${esc(data.feedback || "Maximum attempts reached. Please contact Campus Security.")}</p>
+        <a href="/matches" class="inline-flex items-center min-h-[44px] px-5 py-2 rounded-md bg-error text-on-error text-sm font-semibold">Back to My Matches</a>`;
+      submitBtn.disabled = true;
+    } else {
+      resultBox.classList.add("bg-warning-container", "text-on-warning-container");
+      resultBox.innerHTML = `
+        <h2 class="text-base font-bold">Not quite — please try again</h2>
+        <p class="text-sm">${esc(data.feedback || "Review your answers carefully.")}</p>`;
+    }
+  }
+
+  try {
+    const data = await window.FindIt.apiFetch(`/api/verify/${encodeURIComponent(matchId)}`);
+    document.getElementById("verify-item-title").textContent = data.item_title || "Found item";
+    badge.textContent = `Attempts remaining: ${data.attempts_remaining}`;
+    qContainer.innerHTML = (data.questions || [])
+      .map(
+        (q, i) => `
+        <div>
+          <label for="answer-${i}" class="block text-sm font-semibold text-on-surface mb-1">Question ${i + 1} of 3: ${esc(q)}</label>
+          <input id="answer-${i}" type="text" required placeholder="Type your answer…"
+            class="w-full rounded-md border-outline-variant focus:border-primary focus:ring-primary min-h-[44px]" />
+        </div>`
+      )
+      .join("");
+    if (data.passed || data.attempts_remaining <= 0) {
+      renderResult(data);
+    }
+  } catch (err) {
+    qContainer.innerHTML = `<p class="text-sm text-error">${esc(err.message)}</p>`;
+    submitBtn.disabled = true;
+  }
+
+  document.getElementById("verify-form").addEventListener("submit", async (e) => {
+    e.preventDefault();
+    submitBtn.disabled = true;
+    const answers = [0, 1, 2].map((i) => document.getElementById(`answer-${i}`).value.trim());
+    try {
+      await uploadProofPhoto();
+      const res = await window.FindIt.apiFetch(`/api/verify/${encodeURIComponent(matchId)}`, {
+        method: "POST",
+        body: JSON.stringify({ answers }),
+      });
+      badge.textContent = `Attempts remaining: ${res.attempts_remaining}`;
+      renderResult(res);
+      if (!res.passed && res.attempts_remaining > 0) submitBtn.disabled = false;
+    } catch (err) {
+      window.FindIt.showToast(err.message);
+      submitBtn.disabled = false;
+    }
+  });
+});
+</script>
+{% endblock %}

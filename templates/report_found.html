@@ -1,0 +1,202 @@
+{% extends "base.html" %}
+{% block title %}Report Found Item — FindIt{% endblock %}
+
+{% block content %}
+<div class="max-w-3xl mx-auto px-4 sm:px-6 py-8">
+  <h1 class="text-2xl font-bold text-on-surface">Report a found item</h1>
+  <p class="text-sm text-on-surface-variant mt-1">Upload a photo to let IntakeAgent detect item details, and add hidden clues only the true owner would know.</p>
+
+  <div role="note" class="mt-4 p-4 rounded-lg bg-warning-container text-on-warning-container text-sm flex items-center gap-2">
+    <span class="material-symbols-outlined text-lg" aria-hidden="true">privacy_tip</span>
+    <span>Do not post ID numbers or sensitive personal details publicly. Put distinguishing details in the Hidden Details field below.</span>
+  </div>
+
+  <form id="found-form" class="mt-6 space-y-6">
+    <!-- Photo upload + AI intake -->
+    <section class="bg-surface border border-outline-variant rounded-lg p-6 space-y-4">
+      <h2 class="text-lg font-semibold text-on-surface">1. Item photo</h2>
+      <div class="flex flex-col sm:flex-row items-start gap-4">
+        <img id="found-preview" src="/static/img/placeholder-item.svg" alt="Found item preview" class="w-32 h-32 rounded-lg object-cover border border-outline-variant bg-surface-container" />
+        <div class="flex-1 space-y-2">
+          <label for="found-photo" class="block text-sm font-semibold text-on-surface">Upload photo (JPEG, PNG, WebP, max 5 MB)</label>
+          <input id="found-photo" type="file" accept="image/jpeg,image/png,image/webp" class="block w-full text-sm text-on-surface-variant" />
+          <div id="ai-intake-status" role="status" aria-live="polite" class="hidden text-xs font-semibold text-primary"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- AI-detected details (filled only from IntakeAgent) -->
+    <section class="bg-surface border border-outline-variant rounded-lg p-6 space-y-4">
+      <div class="flex items-center justify-between">
+        <h2 class="text-lg font-semibold text-on-surface">2. Item details</h2>
+        <span class="px-2.5 py-0.5 rounded-full bg-accent-container text-on-accent-container text-xs font-semibold">AI-assisted · Editable</span>
+      </div>
+      <div class="grid sm:grid-cols-2 gap-4">
+        <div>
+          <label for="found-category" class="block text-sm font-semibold text-on-surface mb-1">Category</label>
+          <select id="found-category" required class="w-full rounded-md border-outline-variant focus:border-primary focus:ring-primary min-h-[44px]">
+            <option value="">Select a category…</option>
+            {% for cat in categories %}
+            <option value="{{ cat }}">{{ cat }}</option>
+            {% endfor %}
+          </select>
+        </div>
+        <div>
+          <label for="found-color" class="block text-sm font-semibold text-on-surface mb-1">Color</label>
+          <input id="found-color" type="text" placeholder="e.g. Navy Blue" class="w-full rounded-md border-outline-variant focus:border-primary focus:ring-primary min-h-[44px]" />
+        </div>
+        <div>
+          <label for="found-brand" class="block text-sm font-semibold text-on-surface mb-1">Brand</label>
+          <input id="found-brand" type="text" placeholder="e.g. Apple, Herschel" class="w-full rounded-md border-outline-variant focus:border-primary focus:ring-primary min-h-[44px]" />
+        </div>
+        <div>
+          <label for="found-visible-text" class="block text-sm font-semibold text-on-surface mb-1">Visible text / label</label>
+          <input id="found-visible-text" type="text" placeholder="Visible logo or text" class="w-full rounded-md border-outline-variant focus:border-primary focus:ring-primary min-h-[44px]" />
+        </div>
+      </div>
+      <div>
+        <label for="found-description" class="block text-sm font-semibold text-on-surface mb-1">Public summary</label>
+        <textarea id="found-description" rows="2" placeholder="Short public description…" class="w-full rounded-md border-outline-variant focus:border-primary focus:ring-primary"></textarea>
+      </div>
+    </section>
+
+    <!-- Location & storage -->
+    <section class="bg-surface border border-outline-variant rounded-lg p-6 space-y-4">
+      <h2 class="text-lg font-semibold text-on-surface">3. Found location &amp; storage</h2>
+      <div>
+        <label for="found-building" class="block text-sm font-semibold text-on-surface mb-1">Campus building</label>
+        <select id="found-building" required class="w-full rounded-md border-outline-variant focus:border-primary focus:ring-primary min-h-[44px]">
+          <option value="">Select a building…</option>
+          {% for b in buildings %}
+          <option value="{{ b }}">{{ b }}</option>
+          {% endfor %}
+        </select>
+      </div>
+      <div>
+        <label for="found-detail" class="block text-sm font-semibold text-on-surface mb-1">Where exactly was it found?</label>
+        <input id="found-detail" type="text" placeholder="e.g. Study table near north window" class="w-full rounded-md border-outline-variant focus:border-primary focus:ring-primary min-h-[44px]" />
+      </div>
+      <div>
+        <label for="found-time" class="block text-sm font-semibold text-on-surface mb-1">Date &amp; time found</label>
+        <input id="found-time" type="datetime-local" required class="w-full rounded-md border-outline-variant focus:border-primary focus:ring-primary min-h-[44px]" />
+      </div>
+      <fieldset class="space-y-2">
+        <legend class="text-sm font-semibold text-on-surface">Current storage location</legend>
+        <label class="flex items-center gap-2 text-sm">
+          <input type="radio" name="storage_location" value="security_desk" checked class="text-primary focus:ring-primary" />
+          <span>Dropped off at Campus Security Desk</span>
+        </label>
+        <label class="flex items-center gap-2 text-sm">
+          <input type="radio" name="storage_location" value="with_me" class="text-primary focus:ring-primary" />
+          <span>Holding it with me until handover</span>
+        </label>
+      </fieldset>
+    </section>
+
+    <!-- Finder's hidden details for VerificationAgent -->
+    <section class="bg-surface border border-outline-variant rounded-lg p-6 space-y-3">
+      <div class="flex items-center gap-2">
+        <span class="material-symbols-outlined text-primary" aria-hidden="true">lock</span>
+        <h2 class="text-lg font-semibold text-on-surface">4. Hidden details for ownership verification</h2>
+      </div>
+      <p class="text-xs text-on-surface-variant">Never shown publicly. VerificationAgent uses these details to generate 3 questions for claimants.</p>
+      <textarea id="found-hidden" rows="3" required minlength="3" placeholder="e.g. Contents inside pockets, sticker text, scratches, keychain…"
+        class="w-full rounded-md border-outline-variant focus:border-primary focus:ring-primary"></textarea>
+    </section>
+
+    <div id="found-form-status" role="status" aria-live="polite" class="hidden p-4 rounded-md text-sm"></div>
+
+    <div class="flex items-center justify-end gap-3">
+      <a href="/home" class="min-h-[44px] px-4 py-2.5 rounded-md border border-outline-variant text-sm font-semibold flex items-center">Cancel</a>
+      <button id="found-submit" type="submit" class="min-h-[44px] px-6 py-2.5 rounded-md bg-primary hover:bg-primary-hover text-on-primary text-sm font-semibold">
+        Submit found report
+      </button>
+    </div>
+  </form>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+document.addEventListener("DOMContentLoaded", async () => {
+  const user = await window.FindIt.authReady;
+  if (!user) {
+    window.location.href = "/signin";
+    return;
+  }
+
+  let uploadedPhotoUrl = "";
+  const photoInput = document.getElementById("found-photo");
+  const preview = document.getElementById("found-preview");
+  const aiStatus = document.getElementById("ai-intake-status");
+
+  photoInput.addEventListener("change", async () => {
+    const file = photoInput.files[0];
+    if (!file) return;
+    aiStatus.classList.remove("hidden");
+    aiStatus.textContent = "Uploading photo and running IntakeAgent…";
+
+    const fd = new FormData();
+    fd.append("photo", file);
+    fd.append("description", document.getElementById("found-description").value || "");
+    try {
+      const data = await window.FindIt.apiFetch("/api/items/analyze-photo", { method: "POST", body: fd });
+      uploadedPhotoUrl = data.photo_url || "";
+      if (uploadedPhotoUrl) preview.src = uploadedPhotoUrl;
+      if (data.intake) {
+        if (data.intake.category) document.getElementById("found-category").value = data.intake.category;
+        if (data.intake.color) document.getElementById("found-color").value = data.intake.color;
+        if (data.intake.brand) document.getElementById("found-brand").value = data.intake.brand;
+        if (data.intake.visible_text) document.getElementById("found-visible-text").value = data.intake.visible_text;
+        if (data.intake.summary && !document.getElementById("found-description").value) {
+          document.getElementById("found-description").value = data.intake.summary;
+        }
+      }
+      aiStatus.textContent = "IntakeAgent populated item details. Review and edit if needed.";
+    } catch (err) {
+      aiStatus.textContent = err.message || "Photo analysis failed.";
+    }
+  });
+
+  const form = document.getElementById("found-form");
+  const statusEl = document.getElementById("found-form-status");
+  form.addEventListener("submit", async (e) => {
+    e.preventDefault();
+    const btn = document.getElementById("found-submit");
+    btn.disabled = true;
+    statusEl.classList.remove("hidden", "bg-success-container", "text-on-success-container", "bg-error-container", "text-on-error-container");
+    statusEl.classList.add("bg-primary-container", "text-on-primary-container");
+    statusEl.textContent = "Submitting found report and running AI matching…";
+
+    const storage = document.querySelector('input[name="storage_location"]:checked')?.value || "security_desk";
+    try {
+      const res = await window.FindIt.apiFetch("/api/items/found", {
+        method: "POST",
+        body: JSON.stringify({
+          category: document.getElementById("found-category").value,
+          color: document.getElementById("found-color").value.trim(),
+          brand: document.getElementById("found-brand").value.trim(),
+          visible_text: document.getElementById("found-visible-text").value.trim(),
+          description: document.getElementById("found-description").value.trim(),
+          location_building: document.getElementById("found-building").value,
+          location_detail: document.getElementById("found-detail").value.trim(),
+          occurred_at: document.getElementById("found-time").value,
+          storage_location: storage,
+          hidden_details: document.getElementById("found-hidden").value.trim(),
+          photo_url: uploadedPhotoUrl,
+        }),
+      });
+      statusEl.classList.remove("bg-primary-container", "text-on-primary-container");
+      statusEl.classList.add("bg-success-container", "text-on-success-container");
+      statusEl.textContent = `Found report submitted! ${res.matches_created} potential match(es) notified.`;
+      setTimeout(() => { window.location.href = "/home"; }, 1000);
+    } catch (err) {
+      statusEl.classList.remove("bg-primary-container", "text-on-primary-container");
+      statusEl.classList.add("bg-error-container", "text-on-error-container");
+      statusEl.textContent = err.message || "Could not submit found report.";
+      btn.disabled = false;
+    }
+  });
+});
+</script>
+{% endblock %}
